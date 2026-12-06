@@ -142,24 +142,20 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
   <div class="box" id="mNeed" style="max-width:620px"><h2>Area master</h2><p class="msg">Area riservata al sommo Inquisitore e master della campagna. <a href="#accesso" style="color:var(--gold)">Accedi dalla pagina Accesso</a>.</p></div>
   <div id="mArea" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="msg" id="mWho"></span><button class="btn" id="mOut">Esci</button></div>
-    <div class="box" style="margin-bottom:20px"><h2>Turno di Campagna in corso</h2>
-      <div class="row"><div class="fld" style="margin:0;width:140px"><label for="tc">Numero</label><input class="inp" id="tc" type="number" min="1"></div>
-      <p class="msg" style="flex:1;min-width:220px;margin:0">Le partite registrate vengono assegnate a questo turno.</p></div>
-      <div class="row" style="margin-top:12px"><button class="btn" id="tcNext"></button><span class="msg" id="tcNextMsg"></span></div>
-    </div>
-    <div class="box" style="margin-bottom:20px"><h2>Pesca di fine turno</h2>
-      <p class="msg" style="margin-top:0">La pesca si fa alla fine di un Turno di Campagna ed è relativa a quel turno.</p>
+    <div class="box" style="margin-bottom:20px"><h2 id="tcHead">Turno di Campagna in corso</h2>
+      <p class="msg" style="margin-top:0">Le partite registrate vengono assegnate al turno in corso. Quando decreti la fine del turno, un solo comando pesca le carte segrete del turno concluso e avvia il successivo: non si può avviare un turno senza la sua pesca.</p>
       <div class="set">
-        <div class="fld"><label for="ptc">Pesca del Turno di Campagna</label><input class="inp" id="ptc" type="number" min="1"></div>
         <div class="fld"><span class="lbl">Fazione vincente del turno</span><div class="seg" id="winSeg"></div></div>
         <div class="fld"><label for="nA" id="nAl">Carte</label><input class="inp" id="nA" type="number" min="0" max="10"></div>
         <div class="fld"><label for="nB" id="nBl">Carte</label><input class="inp" id="nB" type="number" min="0" max="10"></div>
         <div class="fld"><span class="lbl">Numero di carte</span><label class="tog"><input type="checkbox" id="auto"> Automatico (2, +1 al perdente)</label></div>
       </div>
       <p class="msg" id="winHint" style="margin:4px 0 0"></p>
+      <details style="margin-top:12px"><summary class="msg" style="cursor:pointer">Correggi il numero del turno (solo in caso di errore)</summary>
+        <div class="row" style="margin-top:8px"><div class="fld" style="margin:0;width:140px"><label for="tc">Turno in corso</label><input class="inp" id="tc" type="number" min="1"></div><button class="btn" id="tcFix">Correggi</button><span class="msg" id="tcFixMsg"></span></div></details>
     </div>
     <div class="two" id="decks"></div>
-    <div class="row" style="margin:24px 0 8px"><button class="big" id="drawBtn">Pesca simultanea</button><span class="msg" id="goMsg">Le mani vengono cifrate con le parole d’ordine prima di essere salvate: nemmeno questa schermata le mostra.</span></div>
+    <div class="row" style="margin:24px 0 8px"><button class="big" id="drawBtn">Concludi il turno</button><span class="msg" id="goMsg">Le mani vengono cifrate con le parole d’ordine prima di essere salvate: nemmeno questa schermata le mostra.</span></div>
     <div id="pub"></div>
     <div class="box" style="margin-top:22px"><h2>Pesche e svelamenti</h2><ul class="log" id="log"></ul></div>
     <div class="box" style="margin-top:22px"><h2>Tiri di dado</h2>
@@ -260,8 +256,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
         <p class="msg" style="margin:10px 0 0"><span class="sw" style="background:var(--f1)"></span><span id="lg1">Fazione 1</span><br><span class="sw" style="background:var(--f2)"></span><span id="lg2">Fazione 2</span><br><span class="sw" style="background:repeating-linear-gradient(45deg,var(--f1) 0 4px,var(--f2) 4px 8px)"></span>Conteso<br><span class="sw" style="background:rgba(206,248,219,.22)"></span>Non controllato</p>
       </div>
       <div class="box" id="mapMaster" style="margin-top:16px" hidden><h2>Strumenti del master</h2>
-        <p class="msg">Le carte speciali nei mazzi si aggiornano da sole in base alle città formicaio controllate.</p>
-        <button class="btn" id="snapBtn">Salva la situazione di fine TC</button><p class="msg" id="snapMsg"></p>
+        <p class="msg">Le carte speciali nei mazzi si aggiornano da sole in base alle città formicaio controllate: aggiorna la mappa prima di concludere il turno. Quando concludi un turno, la situazione della mappa viene salvata da sola nello storico.</p>
+        <button class="btn" id="snapBtn">Aggiorna lo storico dell’ultimo TC concluso</button><p class="msg" id="snapMsg"></p>
       </div>
     </div>
   </div>
@@ -604,7 +600,7 @@ onAuthStateChanged(auth,async u=>{
   renderSet();renderDecks();renderLog();$('mapMaster').hidden=false;renderCell();syncDecks();renderHQ();renderPw();renderTiri();$('eMaster').hidden=false;renderEFac(0);renderEmis();renderPlayersMaster();syncPub();after()});
 
 function renderSet(){
-  if(V.ptc==null)V.ptc=V.tc;$('tc').value=V.tc;if(!$('tcNext').dataset.sure)$('tcNext').textContent=`Concludi il Turno di Campagna ${V.tc}: svela le carte e avvia il ${V.tc+1}`;$('ptc').value=V.ptc;$('auto').checked=V.auto;
+  $('tc').value=V.tc;$('tcHead').textContent=`Turno di Campagna in corso: ${V.tc}`;if(!$('drawBtn').dataset.sure)$('drawBtn').textContent=`Concludi il Turno di Campagna ${V.tc}: pesca le carte e avvia il ${V.tc+1}`;$('auto').checked=V.auto;
   $('winSeg').innerHTML=V.names.map((n,i)=>`<button type="button" data-w="${i}" aria-pressed="${V.win===i}">${esc(n)}</button>`).join('');
   if(V.auto){V.nA=V.win===0?2:3;V.nB=V.win===1?2:3}
   $('nA').value=V.nA;$('nB').value=V.nB;$('nA').disabled=$('nB').disabled=V.auto;
@@ -623,16 +619,10 @@ $('decks').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.name){V.names[+t.dataset.name]=t.value.trim()||['Baluardo','Incursori'][+t.dataset.name];renderSet();renderDecks();saveV()}});
 $('mArea').addEventListener('click',e=>{const b=e.target.closest('[data-show]');if(!b)return;const i=$('pw'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
 $('winSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;V.win=+b.dataset.w;renderSet();saveV()});
-$('tc').addEventListener('change',()=>{V.tc=Math.max(1,parseInt($('tc').value)||1);saveV();renderSet()});
-async function startNextTc(T){let k=0;for(const d of DRAWS.filter(x=>x.tc===T)){const ra=ms(d.revealAt);if(ra==null||ra>Date.now()){await setReveal(d.id,Date.now());k++}}
-  V.tc=T+1;V.ptc=T+1;renderSet();saveV();return k}
-$('tcNext').addEventListener('click',async e=>{const b=e.target,T=V.tc;
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent=`Confermi? Le carte del TC ${T} verranno svelate`;setTimeout(()=>{delete b.dataset.sure;renderSet()},4000);return}
-  delete b.dataset.sure;b.disabled=true;const m=$('tcNextMsg');m.className='msg';m.textContent='Svelamento e avvio…';
-  try{const k=await startNextTc(T);m.className='ok';m.textContent=`Turno di Campagna ${T+1} avviato. ${k?`${k===1?'Svelata 1 pesca':'Svelate '+k+' pesche'} del TC ${T}.`:`Nessuna pesca da svelare per il TC ${T}.`}`}
-  catch(err){m.className='bad';m.textContent='Errore: '+err.message}finally{b.disabled=false}});
-$('ptc').addEventListener('change',()=>{V.ptc=Math.max(1,parseInt($('ptc').value)||1);saveV();renderWinHint()});
-function renderWinHint(){if(!V||!$('winHint'))return;const t=V.ptc||V.tc,L=(typeof PARTITE!=='undefined'?PARTITE:[]).filter(g=>g.tc===t);let sc=[0,0,0];
+$('tcFix').addEventListener('click',()=>{const n=Math.max(1,parseInt($('tc').value)||1),m=$('tcFixMsg');if(n===V.tc){m.textContent='';return}
+  V.tc=n;saveV();renderSet();m.className='ok';m.textContent=`Turno in corso corretto: ${n}.`});
+async function revealOlder(T){let k=0;for(const d of DRAWS.filter(x=>x.tc<T)){const ra=ms(d.revealAt);if(ra==null||ra>Date.now()){await setReveal(d.id,Date.now());k++}}return k}
+function renderWinHint(){if(!V||!$('winHint'))return;const t=V.tc,L=(typeof PARTITE!=='undefined'?PARTITE:[]).filter(g=>g.tc===t);let sc=[0,0,0];
   for(const g of L){sc[g.a.f]=(sc[g.a.f]||0)+(g.mA||0);sc[g.b.f]=(sc[g.b.f]||0)+(g.mB||0)}
   let w=null,why='';if(!L.length){$('winHint').textContent=`Nessuna partita registrata per il Turno di Campagna ${t}.`;return}
   if(sc[1]!==sc[2]){w=sc[1]>sc[2]?0:1;why=`Secondo il registro: ${V.names[0]} ${sc[1]} – ${sc[2]} ${V.names[1]}.`}
@@ -646,26 +636,30 @@ $('auto').addEventListener('change',()=>{V.auto=$('auto').checked;renderSet();sa
 
 async function copy(txt,btn){const o=btn.textContent;try{await navigator.clipboard.writeText(txt);btn.textContent='Copiato'}catch(e){btn.textContent='Copia non riuscita'}setTimeout(()=>btn.textContent=o,1800)}
 const siteUrl=()=>location.href.split('#')[0];
-$('drawBtn').addEventListener('click',async()=>{
-  const m=$('goMsg');m.className='msg';
+$('drawBtn').addEventListener('click',async e=>{
+  const m=$('goMsg'),B=$('drawBtn'),PT=V.tc;m.className='msg';
+  if(DRAWS.some(x=>x.tc===PT)){m.className='bad';m.textContent=`Esiste già una pesca del Turno di Campagna ${PT}. Se era un errore, eliminala dal registro qui sotto prima di rifarla.`;return}
   const n=[V.auto?(V.win===0?2:3):V.nA,V.auto?(V.win===1?2:3):V.nB];
   for(const f of [0,1]){
     if(normPw(V.pw[f]).length<8){m.className='bad';m.textContent=`Salva prima la parola d’ordine di ${V.names[f]} nel riquadro “Parole d’ordine delle fazioni”.`;return}
     if(n[f]>V.decks[f].length){m.className='bad';m.textContent=`${V.names[f]} deve pescare ${n[f]} carte ma il mazzo ne ha ${V.decks[f].length}.`;return}}
   if(normPw(V.pw[0])===normPw(V.pw[1])){m.className='bad';m.textContent='Le due fazioni hanno la stessa parola d’ordine.';return}
+  if(!B.dataset.sure){B.dataset.sure=1;B.textContent=`Confermi? Pesca del TC ${PT} (vince ${V.names[V.win]}) e avvio del TC ${PT+1}`;setTimeout(()=>{delete B.dataset.sure;renderSet()},5000);return}
+  delete B.dataset.sure;B.disabled=true;
   m.textContent='Pesca, cifratura e salvataggio…';
-  const PT=V.ptc||V.tc,A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',id=`MV-${PT}-${[0,1,2,3].map(()=>A[rnd(A.length)]).join('')}`;
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',id=`MV-${PT}-${[0,1,2,3].map(()=>A[rnd(A.length)]).join('')}`;
   const d={id,tc:PT,ts:Date.now(),win:V.names[V.win],revealAt:null,f:[]};const rk=[];
   for(const s of [0,1]){const cards=shuffle(V.decks[s]).slice(0,n[s]);rk[s]=await revealKey(V.pw[s],s,id);
     d.f.push(Object.assign({name:V.names[s],n:n[s],deck:V.decks[s].length},await seal3(id,s,cards,rk[s])))}
   try{await setDoc(doc(db,'chiavi',id),{rk,revealAt:null});await setDoc(doc(db,'estrazioni',id),d)}
-  catch(e){m.className='bad';m.textContent='Salvataggio non riuscito: '+e.message;return}
-  m.className='ok';m.textContent=`Pesca del Turno di Campagna ${d.tc} salvata. I giocatori la vedono già sul sito.`;
+  catch(e){m.className='bad';m.textContent='Salvataggio non riuscito: '+e.message+' Il turno non è stato avviato.';B.disabled=false;renderSet();return}
+  let k=0;try{k=await revealOlder(PT)}catch(e){}
+  try{await snapMap(PT)}catch(e){}
+  V.tc=PT+1;saveV();B.disabled=false;renderSet();
+  m.className='ok';m.textContent=`Turno di Campagna ${PT} concluso: carte pescate e sigillate. Turno di Campagna ${PT+1} avviato.${k?` Svelate le carte dei turni precedenti (${k===1?'1 pesca':k+' pesche'}).`:''}`;
   const note=`+++ MEDUSA V +++\nNuova pesca delle Carte Strategia · Turno di Campagna ${d.tc}\nSigilli: ${d.f.map(f=>f.name+' '+f.seal).join(' / ')}\nApri le tue carte con la parola d’ordine della tua fazione:\n${siteUrl()}`;
   $('pub').innerHTML=`<div class="box" style="border-color:var(--gold)"><h2>Avviso per il gruppo (facoltativo)</h2><pre class="out" id="pubTxt"></pre><button class="btn" id="pubCopy">Copia avviso</button></div>`;
   $('pubTxt').textContent=note;$('pubCopy').onclick=e=>copy(note,e.target);
-  if(V.tc<=PT){$('pub').insertAdjacentHTML('beforeend',`<div class="box" style="margin-top:12px"><p class="msg" style="margin-top:0">Quando le Mosse Campagna di questo turno sono concluse: le carte di questo turno vengono svelate a tutti e le nuove partite vanno nel turno successivo.</p><button class="btn" id="nextTc">Svela le carte e avvia il Turno di Campagna ${PT+1}</button></div>`);
-    $('nextTc').onclick=async e=>{e.target.disabled=true;e.target.textContent='Svelamento e avvio…';const k=await startNextTc(PT);e.target.textContent=`Turno di Campagna ${PT+1} avviato · ${k} ${k===1?'pesca svelata':'pesche svelate'}`}}
 });
 const pad2=x=>String(x).padStart(2,'0');
 const localInput=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
@@ -808,7 +802,7 @@ function gRow(g){const w=g.win==='d'?'Pareggio':`Vince ${esc(g.win==='a'?g.a.nam
     ${isMaster?`<div class="row" style="margin-top:6px"><button class="btn" data-gedit="${esc(g._id)}" style="min-height:36px">Modifica</button><button class="btn danger" data-gdel="${esc(g._id)}" style="min-height:36px">Elimina</button></div>`:''}</li>`}
 function renderPartite(){
   const tcs=[...new Set(PARTITE.map(g=>g.tc))].sort((a,b)=>b-a);
-  $('gFilter').innerHTML=`<option value="cur"${GFILTER==='cur'?' selected':''}>Turno di Campagna in corso</option><option value="all"${GFILTER==='all'?' selected':''}>Tutta la campagna</option>`+tcs.map(t=>`<option value="${t}"${String(t)===GFILTER?' selected':''}>Turno di Campagna ${t}</option>`).join('');
+  $('gFilter').innerHTML=`<option value="cur"${GFILTER==='cur'?' selected':''}>Turno di Campagna ${PUB.tc||1} (in corso)</option><option value="all"${GFILTER==='all'?' selected':''}>Tutta la campagna</option>`+tcs.filter(t=>t!==(PUB.tc||1)).map(t=>`<option value="${t}"${String(t)===GFILTER?' selected':''}>Turno di Campagna ${t}</option>`).join('');
   const L=PARTITE.filter(g=>GFILTER==='all'?true:GFILTER==='cur'?g.tc===(PUB.tc||1):String(g.tc)===GFILTER);
   const n=pubNames();let s=[0,0,0];for(const g of L){s[g.a.f]=(s[g.a.f]||0)+(g.mA||0);s[g.b.f]=(s[g.b.f]||0)+(g.mB||0)}
   $('gTot').innerHTML=`<div><b>${L.length}</b>${L.length===1?'partita':'partite'}</div><div><b style="color:var(--f1)">${s[1]}</b>Mosse Campagna ${esc(n[0])}</div><div><b style="color:var(--f2)">${s[2]}</b>Mosse Campagna ${esc(n[1])}</div>`;
@@ -826,7 +820,7 @@ function renderGForm(){
   const pa=isMaster?PLAYERS.find(p=>p.pid===$('gA').value):ME;
   $('gB').innerHTML=pa?optList(fighters.filter(p=>p.f!==pa.f)):'<option value="">— scegli prima il giocatore —</option>';
   if([...$('gB').options].some(o=>o.value===bsel))$('gB').value=bsel;
-  $('gTCnote').textContent=`Turno di Campagna in corso: ${PUB.tc||1}. Lo imposta il master nell’Area master (campo “Turno di Campagna”).`;
+  $('gTCnote').textContent=`Turno di Campagna in corso: ${PUB.tc||1}. Lo avvia il master dall’Area master, alla fine di ogni turno.`;
   $('gVAl').textContent=isMaster?'Punti vittoria del giocatore':'Punti vittoria tuoi';
   if(isMaster&&!$('gTC').value)$('gTC').value=PUB.tc||1;
   gPreview()}
@@ -1045,8 +1039,10 @@ $('hqSave').addEventListener('click',async()=>{const m=$('hqMsg'),a=$('hq1').val
   try{await setDoc(doc(db,'mappa','stato'),{hq:{f1:a,f2:b},cells,names:V.names,ts:Date.now()},{merge:true});
     m.className='ok';m.textContent=a?`Salvato: ${V.names[0]} in ${a}, ${V.names[1]} in ${b}. ${['A','B','C'].find(x=>x!==a&&x!==b)} diventa terreno aperto.`:'Scelta dei QG azzerata.'}
   catch(err){m.className='bad';m.textContent='Errore: '+err.message}});
-$('snapBtn').addEventListener('click',async()=>{const m=$('snapMsg');
-  try{await setDoc(doc(db,'mappa_storico','tc'+V.tc),{id:'tc'+V.tc,tc:V.tc,cells:MAP.cells||{},hq:MAP.hq||{},names:V.names,ts:Date.now()});m.className='ok';m.textContent=`Situazione di fine Turno di Campagna ${V.tc} salvata.`}
+const snapMap=t=>setDoc(doc(db,'mappa_storico','tc'+t),{id:'tc'+t,tc:t,cells:MAP.cells||{},hq:MAP.hq||{},names:V.names,ts:Date.now()});
+$('snapBtn').addEventListener('click',async()=>{const m=$('snapMsg'),t=V.tc-1;
+  if(t<1){m.className='bad';m.textContent='Nessun Turno di Campagna concluso finora.';return}
+  try{await snapMap(t);m.className='ok';m.textContent=`Storico del Turno di Campagna ${t} aggiornato con la mappa attuale.`}
   catch(err){m.className='bad';m.textContent='Errore: '+err.message}});
 onSnapshot(doc(db,'mappa','stato'),s=>{MAP=Object.assign({cells:{},names:['Baluardo','Incursori']},s.exists()?s.data():{});paintMap();renderTally();renderCell();renderDForm();if(isMaster)renderHQ()},
   e=>{$('netWarn').hidden=false;$('netWarn').textContent='Errore di lettura della mappa: '+e.message});
