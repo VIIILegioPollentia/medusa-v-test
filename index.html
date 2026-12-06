@@ -601,12 +601,25 @@ onAuthStateChanged(auth,async u=>{
 
 function renderSet(){
   $('tc').value=V.tc;$('tcHead').textContent=`Turno di Campagna in corso: ${V.tc}`;if(!$('drawBtn').dataset.sure)$('drawBtn').textContent=`Concludi il Turno di Campagna ${V.tc}: pesca le carte e avvia il ${V.tc+1}`;$('auto').checked=V.auto;
+  renderWin();renderHQ();renderPw();
+}
+function autoWin(){const t=V.tc,L=(typeof PARTITE!=='undefined'?PARTITE:[]).filter(g=>+g.tc===t);let sc=[0,0,0];
+  for(const g of L){sc[g.a.f]=(sc[g.a.f]||0)+(g.mA||0);sc[g.b.f]=(sc[g.b.f]||0)+(g.mB||0)}
+  if(!L.length)return {w:null,why:`Nessuna partita registrata per il Turno di Campagna ${t}.`};
+  if(sc[1]!==sc[2])return {w:sc[1]>sc[2]?0:1,why:`Mosse Campagna del TC ${t}: ${V.names[0]} ${sc[1]} – ${sc[2]} ${V.names[1]}.`};
+  const prev=DRAWS.filter(d=>d.tc===t-1).sort((a,b)=>ms(b.ts)-ms(a.ts))[0];
+  if(prev)return {w:prev.win===V.names[0]?1:0,why:`Parità ${sc[1]} – ${sc[2]}: vince la fazione perdente del TC precedente.`};
+  return {w:null,why:`Parità ${sc[1]} – ${sc[2]}: al primo TC la fazione vincente si decide a sorte (usa un tiro di dado e scegli qui sopra).`}}
+const manualWin=()=>V.winTc===V.tc&&(V.win===0||V.win===1);
+function renderWin(){if(!V||!$('winSeg'))return;const A=autoWin();if(!manualWin())V.win=A.w;
   $('winSeg').innerHTML=V.names.map((n,i)=>`<button type="button" data-w="${i}" aria-pressed="${V.win===i}">${esc(n)}</button>`).join('');
-  if(V.auto){V.nA=V.win===0?2:3;V.nB=V.win===1?2:3}
+  if(V.auto){V.nA=V.win===0?2:V.win===1?3:'';V.nB=V.win===1?2:V.win===0?3:''}
   $('nA').value=V.nA;$('nB').value=V.nB;$('nA').disabled=$('nB').disabled=V.auto;
   $('nAl').textContent='Carte per '+V.names[0];$('nBl').textContent='Carte per '+V.names[1];
-  renderHQ();renderPw();renderWinHint();
-}
+  const h=$('winHint');
+  if(manualWin())h.innerHTML=`${esc(A.why)} <b>Scelta manuale del master: ${esc(V.names[V.win])}.</b>`+(A.w!=null?` <button class="btn" id="winAuto" style="min-height:34px">Torna al risultato del registro</button>`:'');
+  else h.innerHTML=esc(A.why)+(A.w!=null?` <span class="ok">Vincente impostato in automatico: ${esc(V.names[A.w])}.</span>`:' <span class="bad">Scegli tu la fazione vincente.</span>');
+  const b=$('winAuto');if(b)b.onclick=()=>{V.winTc=null;renderWin();saveV()}}
 function renderDecks(){
   $('decks').innerHTML=[0,1].map(f=>{const d=V.decks[f],o=V.decks[1-f];
     const opt=c=>{const taken=c.h&&o.includes(c.id);return `<label class="opt${taken?' off':''}"><input type="checkbox" data-f="${f}" data-c="${c.id}" ${d.includes(c.id)?'checked':''} ${taken?'disabled':''}><span>${esc(c.n)}${c.re?'<span class="tag">reazione</span>':''}${c.h?`<small>${taken?'Controllato da '+esc(V.names[1-f])+' · ':''}${esc(c.h)}</small>`:''}</span></label>`};
@@ -618,19 +631,10 @@ $('decks').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.c){const f=+t.dataset.f;V.decks[f]=t.checked?sortIds([...V.decks[f],t.dataset.c]):V.decks[f].filter(x=>x!==t.dataset.c);renderDecks();saveV()}
   if(t.dataset.name){V.names[+t.dataset.name]=t.value.trim()||['Baluardo','Incursori'][+t.dataset.name];renderSet();renderDecks();saveV()}});
 $('mArea').addEventListener('click',e=>{const b=e.target.closest('[data-show]');if(!b)return;const i=$('pw'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
-$('winSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;V.win=+b.dataset.w;renderSet();saveV()});
+$('winSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;V.win=+b.dataset.w;V.winTc=V.tc;renderWin();saveV()});
 $('tcFix').addEventListener('click',()=>{const n=Math.max(1,parseInt($('tc').value)||1),m=$('tcFixMsg');if(n===V.tc){m.textContent='';return}
   V.tc=n;saveV();renderSet();m.className='ok';m.textContent=`Turno in corso corretto: ${n}.`});
 async function revealOlder(T){let k=0;for(const d of DRAWS.filter(x=>x.tc<T)){const ra=ms(d.revealAt);if(ra==null||ra>Date.now()){await setReveal(d.id,Date.now());k++}}return k}
-function renderWinHint(){if(!V||!$('winHint'))return;const t=V.tc,L=(typeof PARTITE!=='undefined'?PARTITE:[]).filter(g=>g.tc===t);let sc=[0,0,0];
-  for(const g of L){sc[g.a.f]=(sc[g.a.f]||0)+(g.mA||0);sc[g.b.f]=(sc[g.b.f]||0)+(g.mB||0)}
-  let w=null,why='';if(!L.length){$('winHint').textContent=`Nessuna partita registrata per il Turno di Campagna ${t}.`;return}
-  if(sc[1]!==sc[2]){w=sc[1]>sc[2]?0:1;why=`Secondo il registro: ${V.names[0]} ${sc[1]} – ${sc[2]} ${V.names[1]}.`}
-  else{const prev=DRAWS.filter(d=>d.tc===t-1).sort((a,b)=>ms(b.ts)-ms(a.ts))[0];
-    if(prev){w=prev.win===V.names[0]?1:0;why=`Parità ${sc[1]} – ${sc[2]}: vince la fazione perdente del TC precedente.`}
-    else{why=`Parità ${sc[1]} – ${sc[2]}: al primo TC la fazione vincente si decide a sorte (usa un tiro di dado).`}}
-  $('winHint').innerHTML=esc(why)+(w!=null&&w!==V.win?` <button class="btn" id="winUse" style="min-height:34px">Imposta ${esc(V.names[w])} come vincente</button>`:w!=null?' <span class="ok">Impostato.</span>':'');
-  const b=$('winUse');if(b)b.onclick=()=>{V.win=w;renderSet();saveV()}}
 $('auto').addEventListener('change',()=>{V.auto=$('auto').checked;renderSet();saveV()});
 ['nA','nB'].forEach(k=>$(k).addEventListener('change',()=>{V[k]=Math.max(0,Math.min(10,parseInt($(k).value)||0));saveV()}));
 
@@ -638,6 +642,7 @@ async function copy(txt,btn){const o=btn.textContent;try{await navigator.clipboa
 const siteUrl=()=>location.href.split('#')[0];
 $('drawBtn').addEventListener('click',async e=>{
   const m=$('goMsg'),B=$('drawBtn'),PT=V.tc;m.className='msg';
+  renderWin();if(V.win!==0&&V.win!==1){m.className='bad';m.textContent='Manca la fazione vincente del turno: sceglila nel riquadro in alto.';return}
   if(DRAWS.some(x=>x.tc===PT)){m.className='bad';m.textContent=`Esiste già una pesca del Turno di Campagna ${PT}. Se era un errore, eliminala dal registro qui sotto prima di rifarla.`;return}
   const n=[V.auto?(V.win===0?2:3):V.nA,V.auto?(V.win===1?2:3):V.nB];
   for(const f of [0,1]){
@@ -801,13 +806,13 @@ function gRow(g){const w=g.win==='d'?'Pareggio':`Vince ${esc(g.win==='a'?g.a.nam
     <div>${w}${g.alpha?' · missione Alpha':''}</div><div class="det">${g.mission?esc(g.mission):'Missione non indicata'}${vp}</div><div class="mv">Mosse Campagna: ${mv}</div>
     ${isMaster?`<div class="row" style="margin-top:6px"><button class="btn" data-gedit="${esc(g._id)}" style="min-height:36px">Modifica</button><button class="btn danger" data-gdel="${esc(g._id)}" style="min-height:36px">Elimina</button></div>`:''}</li>`}
 function renderPartite(){
-  const tcs=[...new Set(PARTITE.map(g=>g.tc))].sort((a,b)=>b-a);
-  $('gFilter').innerHTML=`<option value="cur"${GFILTER==='cur'?' selected':''}>Turno di Campagna ${PUB.tc||1} (in corso)</option><option value="all"${GFILTER==='all'?' selected':''}>Tutta la campagna</option>`+tcs.filter(t=>t!==(PUB.tc||1)).map(t=>`<option value="${t}"${String(t)===GFILTER?' selected':''}>Turno di Campagna ${t}</option>`).join('');
-  const L=PARTITE.filter(g=>GFILTER==='all'?true:GFILTER==='cur'?g.tc===(PUB.tc||1):String(g.tc)===GFILTER);
+  const tcs=[...new Set(PARTITE.map(g=>+g.tc))].sort((a,b)=>b-a);
+  $('gFilter').innerHTML=`<option value="cur"${GFILTER==='cur'?' selected':''}>Turno di Campagna ${PUB.tc||1} (in corso)</option><option value="all"${GFILTER==='all'?' selected':''}>Tutta la campagna</option>`+tcs.filter(t=>+t!==+(PUB.tc||1)).map(t=>`<option value="${t}"${String(t)===GFILTER?' selected':''}>Turno di Campagna ${t}</option>`).join('');
+  const L=PARTITE.filter(g=>GFILTER==='all'?true:GFILTER==='cur'?+g.tc===+(PUB.tc||1):String(g.tc)===GFILTER);
   const n=pubNames();let s=[0,0,0];for(const g of L){s[g.a.f]=(s[g.a.f]||0)+(g.mA||0);s[g.b.f]=(s[g.b.f]||0)+(g.mB||0)}
   $('gTot').innerHTML=`<div><b>${L.length}</b>${L.length===1?'partita':'partite'}</div><div><b style="color:var(--f1)">${s[1]}</b>Mosse Campagna ${esc(n[0])}</div><div><b style="color:var(--f2)">${s[2]}</b>Mosse Campagna ${esc(n[1])}</div>`;
   $('gLog').innerHTML=L.length?L.map(gRow).join(''):'<li class="msg">Nessuna partita registrata.</li>';
-  renderScore();if(isMaster)renderWinHint()}
+  renderScore();if(isMaster)renderWin()}
 $('gFilter').addEventListener('change',()=>{GFILTER=$('gFilter').value;renderPartite()});
 
 function renderGForm(){
@@ -822,7 +827,7 @@ function renderGForm(){
   if([...$('gB').options].some(o=>o.value===bsel))$('gB').value=bsel;
   $('gTCnote').textContent=`Turno di Campagna in corso: ${PUB.tc||1}. Lo avvia il master dall’Area master, alla fine di ogni turno.`;
   $('gVAl').textContent=isMaster?'Punti vittoria del giocatore':'Punti vittoria tuoi';
-  if(isMaster&&!$('gTC').value)$('gTC').value=PUB.tc||1;
+  if(isMaster&&!GEDIT&&(!$('gTC').value||$('gTC').dataset.pub!==String(PUB.tc||1))){$('gTC').value=PUB.tc||1;$('gTC').dataset.pub=String(PUB.tc||1)}
   gPreview()}
 function gPreview(){const alpha=$('gAlpha').checked;$('gMarW').hidden=GWIN==='d'||alpha;
   const [ma,mb]=movesFor(GWIN,$('gMar').value,alpha);const pa=isMaster?PLAYERS.find(p=>p.pid===$('gA').value):ME,pb=PLAYERS.find(p=>p.pid===$('gB').value);
