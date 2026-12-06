@@ -321,13 +321,19 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .glog{list-style:none;margin:0;padding:0}
 .stwrap{overflow-x:auto}
 .stab{width:100%;border-collapse:collapse;font-size:15px;min-width:560px}
-@media(max-width:600px){.stab{font-size:14px}.stab th,.stab td{padding:8px 4px}}
+.stab td.vps{white-space:nowrap}
+
 .stab th{font:600 13px Inter,sans-serif;color:var(--mute);text-align:center;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .stab td{text-align:center;padding:10px 6px;border-top:1px solid rgba(233,238,233,.12);font-variant-numeric:tabular-nums}
 .stab .l{text-align:left}.stab td.l b{font-weight:600}
 .stab tr.me td{background:rgba(214,190,110,.08)}
 .stab td.num{font:600 18px "EB Garamond",serif;color:var(--gold)}
 .stab .bar{display:block;height:4px;background:rgba(233,238,233,.12);margin-top:4px}.stab .bar i{display:block;height:100%;background:var(--gold)}
+@media(max-width:640px){.stab{min-width:0;font-size:15px}.stab thead{display:none}
+  .stab tbody,.stab tr{display:block}.stab tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 4px;padding:12px 0;border:0}
+  .stab tr+tr{border-top:1px solid rgba(233,238,233,.12)!important}.stab td{border:0;padding:2px}.stab td.l{grid-column:1/-1;text-align:left;padding-bottom:8px}
+  .stab td[data-h]::before{content:attr(data-h);display:block;font:500 11px Inter,sans-serif;color:var(--mute);margin-bottom:2px;white-space:nowrap}
+  .stab td.num{font-size:17px}.stab .bar{margin:4px auto 0;max-width:56px}.stab td.vps{font-size:14px}}
 .glog li{border-top:1px solid rgba(233,238,233,.12);padding:12px 2px;font-size:15px}
 .glog li:first-child{border-top:0}
 .glog .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
@@ -886,7 +892,7 @@ function renderStats(){if(!$('sBody'))return;
   const R=Object.values(P).map(p=>Object.assign(p,{pct:p.w+p.l?p.w/(p.w+p.l):null,val:wilson(p.w,p.w+p.l)}));
   R.sort((a,b)=>a.name.localeCompare(b.name,'it'));
   const pc=v=>v==null?'–':Math.round(v*100)+'%';
-  $('sBody').innerHTML=R.length?R.map(p=>`<tr${ME&&ME.pid===p.pid?' class="me"':''}><td class="l"><span class="pname">${avHTML(p.pid,p.name,p.f,32)}<b>${esc(p.name)}</b> ${ftag(p.f)}</span></td><td>${p.g}</td><td>${p.w} · ${p.d} · ${p.l}</td><td>${pc(p.pct)}</td><td class="num">${Math.round(p.val*100)}<span class="bar"><i style="width:${Math.round(p.val*100)}%"></i></span></td><td class="num">${p.mc}</td></tr>`).join('')
+  $('sBody').innerHTML=R.length?R.map(p=>`<tr${ME&&ME.pid===p.pid?' class="me"':''}><td class="l"><span class="pname">${avHTML(p.pid,p.name,p.f,32)}<b>${esc(p.name)}</b> ${ftag(p.f)}</span></td><td data-h="Partite">${p.g}</td><td data-h="V · P · S" class="vps">${p.w} · ${p.d} · ${p.l}</td><td data-h="Win rate">${pc(p.pct)}</td><td class="num" data-h="Valore">${Math.round(p.val*100)}<span class="bar"><i style="width:${Math.round(p.val*100)}%"></i></span></td><td class="num" data-h="Mosse C.">${p.mc}</td></tr>`).join('')
     :`<tr><td colspan="6" class="msg">Nessun giocatore ancora.</td></tr>`}
 $('sTC').addEventListener('change',()=>{STC=$('sTC').value;renderStats()});
 $('gFilter').addEventListener('change',()=>{GFILTER=$('gFilter').value;renderPartite()});
