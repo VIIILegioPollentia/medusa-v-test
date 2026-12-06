@@ -200,6 +200,18 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
       </div>
       <p class="msg" id="mfMsg"></p>
     </div>
+    <div class="box" style="margin-top:22px;border-color:#7a2b2b"><h2>Backup e azzeramento</h2>
+      <h3 style="font:600 18px 'EB Garamond',serif;color:var(--mint);margin:4px 0 6px">Backup</h3>
+      <p class="msg" style="margin-top:0">Scarica un file con tutti i dati della campagna: turno, impostazioni e mazzi, mappa e storico, pesche e chiavi, partite, tiri, Emissari, giocatori e PIN. Fallo per esempio alla fine di ogni turno. Il file contiene PIN e parole d’ordine: tienilo per te. Gli accessi dei giocatori non sono nel file, ma restano in Firebase.</p>
+      <div class="row"><button class="btn" id="bkDown">Scarica backup</button><span class="msg" id="bkMsg"></span></div>
+      <p class="msg" style="margin-top:14px">Ripristina: sostituisce tutti i dati attuali con quelli del file scelto. Prima di farlo la pagina scarica in automatico un backup della situazione attuale.</p>
+      <div class="row"><input type="file" id="bkFile" accept=".json,application/json" style="color:var(--ink);max-width:100%"><button class="btn danger" id="bkUp" disabled>Ripristina dal backup</button></div>
+      <p class="msg" id="bkUpMsg"></p>
+      <h3 style="font:600 18px 'EB Garamond',serif;color:var(--mint);margin:18px 0 6px">Azzera la campagna</h3>
+      <p class="msg" style="margin-top:0">Per ricominciare da capo, per esempio dopo una campagna di prova. Elimina pesche, partite, tiri di dado, storico della mappa e situazione della mappa (Quartieri Generali compresi) e riporta il turno a 1. Restano giocatori, PIN, parole d’ordine, mazzi ed Emissari. Non si può annullare.</p>
+      <div class="row"><input class="inp" id="rsConfirm" type="text" placeholder="Scrivi AZZERA" style="width:auto;flex:1;min-width:160px" aria-label="Conferma azzeramento"><button class="btn danger" id="rsGo">Azzera la campagna</button></div>
+      <p class="msg" id="rsMsg"></p>
+    </div>
   </div>
 </section>
 
@@ -560,7 +572,7 @@ async function renderPlayer(){
   out.innerHTML=html;
   msg.textContent=pw&&!mine&&!keys?'La parola d’ordine non apre nessuna pergamena di questa pesca.':'';
 }
-function renderSel(){$('pSel').innerHTML=DRAWS.map((d,i)=>`<option value="${esc(d.id)}"${d.id===SEL?' selected':''}>${esc(label(d))}${i===0?' (ultima)':''}</option>`).join('')||'<option>Nessuna pesca</option>'}
+function renderSel(){$('pSel').innerHTML=DRAWS.map((d,i)=>`<option value="${esc(d.id)}"${d.id===SEL?' selected':''}>${esc(label(d))}${i===0?' (ultima conclusa)':''}</option>`).join('')||'<option>Nessuna pesca</option>'}
 onSnapshot(query(collection(db,'estrazioni'),orderBy('ts','desc'),limit(20)),snap=>{
   DRAWS=snap.docs.map(x=>x.data());if(!DRAWS.some(d=>d.id===SEL))SEL=DRAWS[0]?.id||null;
   for(const d of DRAWS)if(ms(d.revealAt)==null)delete KEYS[d.id];
@@ -632,8 +644,44 @@ $('decks').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.name){V.names[+t.dataset.name]=t.value.trim()||['Baluardo','Incursori'][+t.dataset.name];renderSet();renderDecks();saveV()}});
 $('mArea').addEventListener('click',e=>{const b=e.target.closest('[data-show]');if(!b)return;const i=$('pw'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
 $('winSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;V.win=+b.dataset.w;V.winTc=V.tc;renderWin();saveV()});
-$('tcFix').addEventListener('click',()=>{const n=Math.max(1,parseInt($('tc').value)||1),m=$('tcFixMsg');if(n===V.tc){m.textContent='';return}
-  V.tc=n;saveV();renderSet();m.className='ok';m.textContent=`Turno in corso corretto: ${n}.`});
+$('tcFix').addEventListener('click',async e=>{const b=e.currentTarget,n=Math.max(1,parseInt($('tc').value)||1),m=$('tcFixMsg');if(n===V.tc){m.textContent='';return}
+  const H=HIST.filter(h=>+h.tc>=n);
+  if(H.length&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Conferma';m.className='bad';m.textContent=`Lo storico della mappa ${H.length===1?'del TC':'dei TC'} ${H.map(h=>h.tc).join(', ')} verrà eliminato, perché ${H.length===1?'quel turno non risulta più concluso':'quei turni non risultano più conclusi'}. Tocca “Conferma”.`;setTimeout(()=>{delete b.dataset.sure;b.textContent='Correggi'},6000);return}
+  delete b.dataset.sure;b.textContent='Correggi';
+  try{for(const h of H)await deleteDoc(doc(db,'mappa_storico','tc'+h.tc))}catch(err){m.className='bad';m.textContent='Errore: '+err.message;return}
+  V.tc=n;V.winTc=null;saveV();renderSet();m.className='ok';m.textContent=`Turno in corso corretto: ${n}.`+(H.length?` Storico della mappa ripulito (${H.length} ${H.length===1?'turno':'turni'}).`:'')+(DRAWS.some(d=>d.tc>=n)?' Attenzione: nel registro ci sono ancora pesche di questo turno o successivi; eliminale se non valgono più.':'')});
+const BK_COLS=['master','pubblico','mappa','mappa_storico','estrazioni','chiavi','partite','tiri','emissari','giocatori','utenti','pin'];
+const bkOut=v=>v instanceof Timestamp?{__ts:v.toMillis()}:Array.isArray(v)?v.map(bkOut):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,bkOut(x)])):v;
+const bkIn=v=>Array.isArray(v)?v.map(bkIn):v&&typeof v==='object'?('__ts' in v&&Object.keys(v).length===1?Timestamp.fromMillis(v.__ts):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,bkIn(x)]))):v;
+async function bkMake(){const o={app:'Gestione campagna Medusa V',ver:1,at:Date.now(),tc:V.tc,data:{}};
+  for(const c of BK_COLS){const q=await getDocs(collection(db,c));o.data[c]={};for(const x of q.docs)o.data[c][x.id]=bkOut(x.data())}return o}
+function bkSave(o,tag){const d=new Date(o.at),n=`medusa-v-backup-${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}-TC${o.tc}${tag||''}.json`;
+  const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return n}
+const bkCount=o=>BK_COLS.reduce((k,c)=>k+Object.keys((o.data||{})[c]||{}).length,0);
+$('bkDown').addEventListener('click',async()=>{const m=$('bkMsg');m.className='msg';m.textContent='Raccolta dei dati…';
+  try{const o=await bkMake(),n=bkSave(o);m.className='ok';m.textContent=`Scaricato ${n} (${bkCount(o)} elementi).`}catch(e){m.className='bad';m.textContent='Errore: '+e.message}});
+let BKF=null;
+$('bkFile').addEventListener('change',async()=>{const m=$('bkUpMsg'),f=$('bkFile').files[0];BKF=null;$('bkUp').disabled=true;if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.app!=='Gestione campagna Medusa V'||!o.data)throw new Error('non è un backup di questa web app');
+    BKF=o;$('bkUp').disabled=false;const d=new Date(o.at);m.className='msg';
+    m.textContent=`Backup del ${d.toLocaleDateString('it-IT')} alle ${pad2(d.getHours())}:${pad2(d.getMinutes())}, Turno di Campagna ${o.tc}: ${Object.keys(o.data.estrazioni||{}).length} pesche, ${Object.keys(o.data.partite||{}).length} partite, ${Object.keys(o.data.tiri||{}).length} tiri, ${Object.keys(o.data.giocatori||{}).length} profili.`}
+  catch(e){m.className='bad';m.textContent='File non valido: '+e.message}});
+$('bkUp').addEventListener('click',async e=>{const b=e.currentTarget,m=$('bkUpMsg');if(!BKF)return;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confermi? Tocca di nuovo';setTimeout(()=>{delete b.dataset.sure;b.textContent='Ripristina dal backup'},5000);return}
+  delete b.dataset.sure;b.textContent='Ripristina dal backup';b.disabled=true;m.className='msg';
+  try{m.textContent='Backup di sicurezza della situazione attuale…';const cur=await bkMake();bkSave(cur,'-prima-del-ripristino');
+    let k=0;for(const c of BK_COLS){const want=BKF.data[c]||{};m.textContent=`Ripristino: ${c}…`;
+      const q=await getDocs(collection(db,c));for(const x of q.docs)if(!(x.id in want))await deleteDoc(doc(db,c,x.id));
+      for(const [id,v] of Object.entries(want)){await setDoc(doc(db,c,id),bkIn(v));k++}}
+    m.className='ok';m.textContent=`Ripristino completato (${k} elementi). La pagina si ricarica…`;setTimeout(()=>location.reload(),1500)}
+  catch(err){m.className='bad';m.textContent='Ripristino interrotto: '+err.message+' Hai il backup di sicurezza appena scaricato per riprovare.';b.disabled=false}});
+$('rsGo').addEventListener('click',async()=>{const m=$('rsMsg');if($('rsConfirm').value.trim().toUpperCase()!=='AZZERA'){m.className='bad';m.textContent='Scrivi AZZERA nel campo per confermare.';return}
+  $('rsGo').disabled=true;m.className='msg';m.textContent='Azzeramento in corso…';let k=0;
+  try{for(const c of ['estrazioni','chiavi','partite','tiri','mappa_storico']){const q=await getDocs(collection(db,c));for(const x of q.docs){await deleteDoc(doc(db,c,x.id));k++}}
+    await setDoc(doc(db,'mappa','stato'),{cells:{},hq:{f1:'',f2:''},names:V.names,ts:Date.now()});
+    V.tc=1;V.winTc=null;V.win=null;saveV();renderSet();$('pub').innerHTML='';$('rsConfirm').value='';
+    m.className='ok';m.textContent=`Campagna azzerata (${k} elementi eliminati). Si riparte dal Turno di Campagna 1: ricordati di scegliere i Quartieri Generali.`}
+  catch(err){m.className='bad';m.textContent='Errore: '+err.message}finally{$('rsGo').disabled=false}});
 async function revealOlder(T){let k=0;for(const d of DRAWS.filter(x=>x.tc<T)){const ra=ms(d.revealAt);if(ra==null||ra>Date.now()){await setReveal(d.id,Date.now());k++}}return k}
 $('auto').addEventListener('change',()=>{V.auto=$('auto').checked;renderSet();saveV()});
 ['nA','nB'].forEach(k=>$(k).addEventListener('change',()=>{V[k]=Math.max(0,Math.min(10,parseInt($(k).value)||0));saveV()}));
