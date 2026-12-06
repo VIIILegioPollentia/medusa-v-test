@@ -393,9 +393,9 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   <div class="box">
     <div class="row" style="justify-content:space-between;margin-bottom:12px;gap:10px"><h2 style="margin:0">Classifica dei giocatori</h2>
       <div class="row" style="gap:10px"><select id="sTC" class="inp" style="width:auto;min-width:190px" aria-label="Periodo"></select><select id="sSort" class="inp" style="width:auto;min-width:190px" aria-label="Ordina per">
-        <option value="val">Ordina per valore in classifica</option><option value="mc">Ordina per Mosse Campagna</option><option value="g">Ordina per partite giocate</option></select></div></div>
-    <div class="stwrap"><table class="stab"><thead><tr><th>#</th><th class="l">Giocatore</th><th>Partite</th><th title="Vittorie · Pareggi · Sconfitte">V · P · S</th><th>% vittorie</th><th>Valore in classifica</th><th>Mosse Campagna</th></tr></thead><tbody id="sBody"><tr><td colspan="7" class="msg">Caricamento…</td></tr></tbody></table></div>
-    <p class="msg" style="font-size:14px;margin:14px 0 0"><b>% vittorie</b>: vittorie su vittorie più sconfitte, i pareggi non contano. <b>Valore in classifica</b>: la stessa percentuale calcolata come se ogni giocatore partisse da 3 vittorie e 3 sconfitte. Con poche partite il valore resta vicino al 50%, e si sposta man mano che le partite aumentano: chi vince 1 partita su 1 non scavalca chi ne vince 30 su 50.</p>
+        <option value="val">Ordina per Valore</option><option value="mc">Ordina per Mosse Campagna</option><option value="g">Ordina per partite giocate</option></select></div></div>
+    <div class="stwrap"><table class="stab"><thead><tr><th>#</th><th class="l">Giocatore</th><th>Partite</th><th title="Vittorie · Pareggi · Sconfitte">V · P · S</th><th title="Vittorie su vittorie più sconfitte">Win rate</th><th>Valore</th><th>Mosse Campagna</th></tr></thead><tbody id="sBody"><tr><td colspan="7" class="msg">Caricamento…</td></tr></tbody></table></div>
+    <p class="msg" style="font-size:14px;margin:14px 0 0"><b>Valore</b>: un indicatore da 0 a 100 che tiene conto sia del win rate sia del numero di partite giocate. È il limite inferiore dell’intervallo di confidenza di Wilson al 95%: il win rate che un giocatore ha dimostrato con buona sicurezza in base alle partite che ha giocato. Parte da 0 e cresce vincendo; più partite si giocano, più si avvicina al win rate reale. Esempi: 1 vittoria su 1 vale 21, 5 su 10 vale 24, 30 su 50 vale 46, 10 su 10 vale 72. I pareggi non contano.</p>
   </div>
 </section>
 
@@ -881,6 +881,7 @@ function renderPartite(){
   $('gLog').innerHTML=L.length?L.map(gRow).join(''):'<li class="msg">Nessuna partita registrata.</li>';
   renderScore();renderStats();if(isMaster)renderWin()}
 let STC='all',SSORT='val';
+function wilson(w,n){if(!n)return 0;const z=1.96,z2=z*z,q=w/n;return Math.max(0,(q+z2/(2*n)-z*Math.sqrt(q*(1-q)/n+z2/(4*n*n)))/(1+z2/n))}
 function renderStats(){if(!$('sBody'))return;
   const tcs=[...new Set(PARTITE.map(g=>+g.tc))].sort((a,b)=>b-a),cur=+(PUB.tc||1);
   $('sTC').innerHTML=`<option value="all"${STC==='all'?' selected':''}>Tutta la campagna</option>`+tcs.map(t=>`<option value="${t}"${String(t)===STC?' selected':''}>Turno di Campagna ${t}${t===cur?' (in corso)':''}</option>`).join('');
@@ -889,11 +890,11 @@ function renderStats(){if(!$('sBody'))return;
   const add=(side,res,mc)=>{const pid=side.pid;if(!pid)return;const p=P[pid]||(P[pid]={pid,name:side.name,f:side.f,g:0,w:0,d:0,l:0,mc:0});
     const pr=PLAYERS.find(x=>x.pid===pid);if(pr){p.name=pr.name;p.f=pr.f}p.g++;p[res]++;p.mc+=mc||0};
   for(const g of L){const ra=g.win==='d'?'d':g.win==='a'?'w':'l',rb=g.win==='d'?'d':g.win==='b'?'w':'l';add(g.a,ra,g.mA);add(g.b,rb,g.mB)}
-  const R=Object.values(P).map(p=>Object.assign(p,{pct:p.w+p.l?p.w/(p.w+p.l):null,val:(p.w+3)/(p.w+p.l+6)}));
+  const R=Object.values(P).map(p=>Object.assign(p,{pct:p.w+p.l?p.w/(p.w+p.l):null,val:wilson(p.w,p.w+p.l)}));
   const key={val:p=>[p.val,p.mc,p.g],mc:p=>[p.mc,p.val,p.g],g:p=>[p.g,p.val,p.mc]}[SSORT];
   R.sort((a,b)=>{const x=key(a),y=key(b);for(let i=0;i<3;i++)if(y[i]!==x[i])return y[i]-x[i];return a.name.localeCompare(b.name,'it')});
   const pc=v=>v==null?'–':Math.round(v*100)+'%';
-  $('sBody').innerHTML=R.length?R.map((p,i)=>`<tr${ME&&ME.pid===p.pid?' class="me"':''}><td>${i+1}</td><td class="l"><b>${esc(p.name)}</b> ${ftag(p.f)}</td><td>${p.g}</td><td>${p.w} · ${p.d} · ${p.l}</td><td>${pc(p.pct)}</td><td class="num">${pc(p.val)}<span class="bar"><i style="width:${Math.round(p.val*100)}%"></i></span></td><td class="num">${p.mc}</td></tr>`).join('')
+  $('sBody').innerHTML=R.length?R.map((p,i)=>`<tr${ME&&ME.pid===p.pid?' class="me"':''}><td>${i+1}</td><td class="l"><b>${esc(p.name)}</b> ${ftag(p.f)}</td><td>${p.g}</td><td>${p.w} · ${p.d} · ${p.l}</td><td>${pc(p.pct)}</td><td class="num">${Math.round(p.val*100)}<span class="bar"><i style="width:${Math.round(p.val*100)}%"></i></span></td><td class="num">${p.mc}</td></tr>`).join('')
     :`<tr><td colspan="7" class="msg">Nessuna partita registrata${STC==='all'?'':' in questo turno'}.</td></tr>`}
 $('sTC').addEventListener('change',()=>{STC=$('sTC').value;renderStats()});
 $('sSort').addEventListener('change',()=>{SSORT=$('sSort').value;renderStats()});
